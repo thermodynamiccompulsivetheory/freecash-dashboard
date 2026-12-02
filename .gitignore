@@ -1,0 +1,63 @@
+# Secrets & local config
+.env
+.env.local
+.env.*.local
+config.json
+!config.example.json
+store/users.json
+store/vmos_accounts.json
+data/credentials.json
+*.pem
+*.key
+SEED_BACKUP.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.cover
+
+# Runtime / ops
+.dashboard.pid
+dashboard.log
+*.log
+logs/
+tmp/
+.cache/
+
+# Database
+*.db
+*.sqlite3
+instance/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Screenshots / device dumps (large binaries)
+screenshots/
+*.png
+!static/**/*.png
+*.jpg
+!static/**/*.jpg
+
+# Node (if added later)
+node_modules/

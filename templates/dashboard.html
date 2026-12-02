@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freecash Dashboard</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <svg viewBox="0 0 32 32" width="32" height="32"><circle cx="16" cy="16" r="15" fill="#f7931a"/><text x="16" y="22" text-anchor="middle" fill="white" font-size="16" font-weight="bold">$</text></svg>
+      <span>Freecash Dashboard</span>
+    </div>
+    <nav class="sidebar-nav">
+          <button class="nav-btn active" data-view="overview">Overview</button>
+          <button class="nav-btn" data-view="accounts">Accounts</button>
+          <button class="nav-btn" data-view="tasks">Subagents & Tasks</button>
+          <button class="nav-btn" data-view="wallet">Smart Wallet</button>
+          <button class="nav-btn" data-view="gateway">Gateway</button>
+          <button class="nav-btn" data-view="bus-craze">🚌 Bus Craze</button>
+          <button class="nav-btn" data-view="devices">📱 Devices</button>
+          <button class="nav-btn" data-view="settings">Settings</button>
+        </nav>
+    <div class="sidebar-footer"><a href="/logout" class="logout-btn">Logout</a></div>
+  </aside>
+
+  <main class="main-content">
+    <header class="top-bar">
+      <h2 id="page-title">Overview</h2>
+      <div class="top-actions">
+        <span class="live-indicator"><span class="dot"></span> Live</span>
+        <span id="clock" class="clock"></span>
+      </div>
+    </header>
+
+    <div class="view active" id="view-overview">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-info"><span class="stat-value">{{ accounts|length }}</span><span class="stat-label">Active Accounts</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value">{{ tasks|selectattr('status','equalto','running')|list|length }}</span><span class="stat-label">Active Subagents</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value">{{ tasks|selectattr('status','equalto','queued')|list|length }}</span><span class="stat-label">Queued Tasks</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value">${{ wallet|map(attribute='values')|list|default([])|sum(attribute='net_profit')|round(2) }}</span><span class="stat-label">Total Portfolio (Net)</span></div></div>
+      </div>
+      <div class="skill-tree-card card"><div class="card-header"><h3>Skill Family Tree / Architecture</h3></div>
+        <div class="skill-tree">
+          <div class="tree-node root">Freecash Orchestrator
+            <div class="tree-children">
+              <div class="tree-node"><strong>complete-freecash-offer</strong>
+                <div class="tree-children"><div class="tree-leaf">Offer launch &amp; tap flow</div><div class="tree-leaf">Vision analysis / carousel scroll</div><div class="tree-leaf">Claim reward</div></div></div>
+              <div class="tree-node"><strong>big-farm-homestead</strong>
+                <div class="tree-children"><div class="tree-leaf">Golden Hills Lev 3</div><div class="tree-leaf">Golden Hills Lev 4</div><div class="tree-leaf">Idle building Z-clicks</div></div></div>
+              <div class="tree-node"><strong>disney-solitaire</strong>
+                <div class="tree-children"><div class="tree-leaf">Chain detection</div><div class="tree-leaf">Chain tapping</div><div class="tree-leaf">Level completion</div></div></div>
+              <div class="tree-node"><strong>execute-script-single-cycle</strong>
+                <div class="tree-children"><div class="tree-leaf">Safety wrapper</div><div class="tree-leaf">Loop guard</div></div></div>
+              <div class="tree-node"><strong>dice-faucet / bitvest</strong>
+                <div class="tree-children"><div class="tree-leaf">Faucet claiming</div><div class="tree-leaf">Martingale betting</div><div class="tree-leaf">Account verification</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card"><div class="card-header"><h3>Live Activity Feed</h3><button class="btn btn-sm" onclick="clearFeed()">Clear</button></div>
+        <div class="activity-feed" id="activity-feed"><div class="feed-item"><span class="feed-time">{{ now().strftime('%H:%M') }}</span> System initialized. Monitoring subagents...</div></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-accounts">
+      <div class="card"><div class="card-header"><h3>Manage Accounts</h3><button class="btn" onclick="showModal('add-account-modal')">+ Add Account</button></div>
+        <table class="data-table"><thead><tr><th>Account</th><th>Email</th><th>Device ID</th><th>Status</th><th>Balance ($)</th><th>Actions</th></tr></thead>
+        <tbody id="accounts-body">
+        {% for acc in accounts %}
+        <tr><td>{{ acc.account_name }}</td><td>{{ acc.email or '-' }}</td><td><code>{{ acc.device_id or '-' }}</code></td><td>{{ acc.status }}</td><td>${{ acc.freecash_balance }}</td><td><button class="btn btn-sm btn-danger" onclick="removeAccount({{ acc.id }})">Remove</button></td></tr>
+        {% endfor %}
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="view" id="view-tasks">
+      <div class="card"><div class="card-header"><h3>Subagent Task Monitor</h3>
+        <div><button class="btn" onclick="showModal('queue-task-modal')">+ Queue Task</button><button class="btn btn-sm" onclick="simulateAllProgress()">Simulate Progress</button></div></div>
+        <div class="tasks-grid" id="tasks-grid">
+        {% for t in tasks %}
+        <div class="task-card" id="task-{{ t.id }}">
+          <div class="task-top"><span class="game-badge">{{ t.game_name }}</span><span class="status-badge {{ t.status }}">{{ t.status }}</span></div>
+          <div class="task-account-row">Account: {% for a in accounts %}{% if a.id == t.account_id %}{{ a.account_name }}{% endif %}{% endfor %}</div>
+          <div class="task-offer">{{ t.offer_title }}</div>
+          <div class="progress-wrap"><div class="progress-track"><div class="progress-fill {{ t.status }}" style="width:{{ t.progress_pct }}%"></div></div>
+          <span class="progress-label">Level {{ t.current_level }}/{{ t.target_level }} ({{ t.progress_pct }}%)</span></div>
+          <div class="task-reward">Reward: ${{ t.reward_amount }}</div>
+          <div class="task-session">Session: <code>{{ t.subagent_session_id or 'N/A' }}</code></div>
+          {% if t.device_id %}<div class="task-device">Device: <code>{{ t.device_id }}</code></div>{% endif %}
+          <div class="task-actions">
+            {% if t.status == 'queued' %}<button class="btn btn-sm btn-success" onclick="startTask({{ t.id }})">Start</button>{% endif %}
+            {% if t.status == 'running' %}<button class="btn btn-sm btn-primary" onclick="simulateProgress({{ t.id }})">Sim Step</button>{% endif %}
+            <button class="btn btn-sm btn-danger" onclick="cancelTask({{ t.id }})">Cancel</button>
+          </div>
+          <details class="task-log"><summary>Log ({{ t.log_entries or '[]' }} entries)</summary>
+            <div class="log-entries">Log data for task {{ t.id }}</div>
+          </details>
+        </div>
+        {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="view-wallet">
+      <div class="wallet-cards">
+        {% for aid, w in wallet.items() %}
+        <div class="wallet-card">
+          <div class="wallet-header">{% for a in accounts %}{% if a.id == aid %}{{ a.account_name }}{% endif %}{% endfor %}</div>
+          <div class="wallet-row"><span>Income:</span><strong class="green">${{ w['income']|round(2) }}</strong></div>
+          <div class="wallet-row"><span>Spent (IAP):</span><strong class="red">${{ w['spent']|round(2) }}</strong></div>
+          <div class="wallet-row"><span>Withdrawn:</span><strong class="blue">${{ w['withdrawn']|round(2) }}</strong></div>
+          <div class="wallet-divider"></div>
+          <div class="wallet-row"><span>Net Profit:</span><strong class="{{ 'green' if w['net_profit'] >= 0 else 'red' }}">${{ w['net_profit']|round(2) }}</strong></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="card"><div class="card-header"><h3>Transaction History</h3>
+        <button class="btn" onclick="showModal('add-txn-modal')">+ Add Transaction</button></div>
+        <table class="data-table"><thead><tr><th>Time</th><th>Account</th><th>Type</th><th>Source</th><th>Description</th><th>Amount</th></tr></thead>
+        <tbody id="txn-body">
+        {% for tx in transactions %}
+        <tr><td>{{ tx.timestamp }}</td><td>{{ tx.account_name }}</td><td><span class="type-badge {{ tx.type }}">{{ tx.type }}</span></td><td>{{ tx.source }}</td><td>{{ tx.description }}</td><td class="{{ 'green' if tx.type=='reward' else 'red' if tx.type=='in-app-purchase' else '' }}">${{ tx.amount }}</td></tr>
+        {% endfor %}
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="view" id="view-gateway">
+      <div class="stats-grid" id="gateway-stats">
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="gw-status">-</span><span class="stat-label">Gateway Status</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="gw-api">-</span><span class="stat-label">API Server</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="gw-telegram">-</span><span class="stat-label">Telegram</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="gw-sent">-</span><span class="stat-label">Notifications Sent</span></div></div>
+      </div>
+      <div class="card"><div class="card-header"><h3>Hermes Gateway Controls</h3>
+        <div>
+          <button class="btn" onclick="gatewayRefresh()" id="gw-refresh-btn">🔄 Refresh</button>
+          <button class="btn btn-sm" onclick="gatewayRestart()">♻ Restart Gateway</button>
+          <button class="btn btn-sm" onclick="gatewayToggleNotify()" id="gw-toggle-btn">🔔 Toggle Notify</button>
+          <button class="btn btn-sm" onclick="gatewayTestNotify()">📤 Test Notification</button>
+        </div></div>
+        <div id="gateway-detail" style="padding:12px;font-family:monospace;font-size:13px;color:var(--text-muted);">
+          Click Refresh to load gateway status...
+        </div>
+      </div>
+      <div class="card"><div class="card-header"><h3>Connected Platforms</h3></div>
+        <table class="data-table"><thead><tr><th>Platform</th><th>Status</th><th>Details</th></tr></thead>
+        <tbody id="gw-platforms-body">
+          <tr><td colspan="3" style="color:var(--text-muted)">Loading...</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card"><div class="card-header"><h3>Recent Notifications</h3>
+        <button class="btn btn-sm" onclick="gatewayLoadNotifs()">Load</button></div>
+        <table class="data-table"><thead><tr><th>Time</th><th>Event</th><th>Message</th></tr></thead>
+        <tbody id="gw-notifs-body">
+          <tr><td colspan="3" style="color:var(--text-muted)">Click Load to fetch...</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="view" id="view-bus-craze">
+      <div class="stats-grid" id="bc-stats">
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-level">23</span><span class="stat-label">Current Level</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-coins">4,322</span><span class="stat-label">Coins</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-target">125</span><span class="stat-label">Target Level</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-time">--</span><span class="stat-label">Est. Time Remaining</span></div></div>
+      </div>
+      <div class="progress-wrap" style="margin-bottom:16px"><div class="progress-track" style="height:12px"><div class="progress-fill running" id="bc-progress-bar" style="width:18%"></div></div>
+      <span class="progress-label">Level 23 / 125 (18%)</span></div>
+      <div class="card"><div class="card-header"><h3>Level History</h3><button class="btn btn-sm" onclick="bcRefresh()">🔄 Refresh</button></div>
+        <table class="data-table"><thead><tr><th>Level</th><th>Links</th><th>Time</th><th>Coins Earned</th><th>Difficulty</th><th>Notes</th></tr></thead>
+        <tbody id="bc-history-body">
+          <tr><td>22</td><td>200</td><td>~15 min</td><td>+30</td><td><span class="type-badge reward">Hard</span></td><td>Chain: Blue→Red→Yellow→Pink. 5 mystery vehicles. Sort used 1x.</td></tr>
+          <tr><td>21</td><td>160</td><td>--</td><td>--</td><td><span class="type-badge reward">Medium</span></td><td>--</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card"><div class="card-header"><h3>Level Layout Map</h3></div>
+        <div id="bc-layout" style="padding:16px;font-family:monospace;font-size:12px;background:var(--bg);border-radius:8px;color:var(--text-muted)">
+          Click a level above to see its grid layout...
+        </div>
+      </div>
+      <div class="card"><div class="card-header"><h3>Device: VMOS (localhost:9326)</h3></div>
+        <div style="padding:12px;font-size:13px;color:var(--text-muted)">
+          Resolution: 720×1280 | Package: net.happywit.bus.craze | Coins: <span id="bc-device-coins">4,322</span>
+        </div>
+      </div>
+    </div>
+      </div>
+
+      <div class="view" id="view-devices">
+        <div class="stats-grid" id="devices-stats">
+          <div class="stat-card"><div class="stat-info"><span class="stat-value" id="devices-total">-</span><span class="stat-label">Total Devices</span></div></div>
+          <div class="stat-card"><div class="stat-info"><span class="stat-value" id="devices-online">-</span><span class="stat-label">Online</span></div></div>
+          <div class="stat-card"><div class="stat-info"><span class="stat-value" id="devices-offline">-</span><span class="stat-label">Offline</span></div></div>
+          <div class="stat-card"><div class="stat-info"><span class="stat-value" id="devices-unauthorized">-</span><span class="stat-label">Unauthorized</span></div></div>
+        </div>
+        <div class="card"><div class="card-header"><h3>Connected ADB Devices</h3><button class="btn btn-sm" onclick="devicesRefresh()">🔄 Refresh</button></div>
+        <table class="data-table"><thead><tr><th>Serial</th><th>Model</th><th>Status</th><th>Transport</th><th>Actions</th></tr></thead>
+        <tbody id="devices-body">
+          <tr><td colspan="5" style="color:var(--text-muted)">Click Refresh to load devices...</td></tr>
+        </tbody></table>
+        <div class="card" style="margin-top:16px"><div class="card-header"><h3>Quick Actions</h3></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px">
+            <button class="btn" onclick="deviceAuthorizeAll()">✅ Authorize All</button>
+            <button class="btn btn-sm" onclick="deviceScreenshotAll()">📸 Screenshot All</button>
+            <button class="btn btn-sm" onclick="deviceDeployKlondike()">🎮 Deploy Klondike</button>
+            <button class="btn btn-sm" onclick="deviceDeployFreecash()">📤 Push Freecash</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-settings">
+      <div class="card"><div class="card-header"><h3>Dashboard Settings</h3></div>
+        <div class="settings-form" id="settings-form">
+          <div class="form-group"><label>Alert Threshold ($)</label><input type="number" id="alert_threshold" value="{{ settings.get('alert_threshold','10') }}" step="0.5"></div>
+          <div class="form-group"><label>Max Concurrent Agents</label><input type="number" id="max_concurrent_agents" value="{{ settings.get('max_concurrent_agents','3') }}"></div>
+          <div class="form-group"><label>Notification Email</label><input type="email" id="notification_email" value="{{ settings.get('notification_email','') }}"></div>
+          <div class="form-group"><label>Auto-claim Rewards</label><select id="auto_claim_rewards"><option value="true" {% if settings.get('auto_claim_rewards')=='true' %}selected{% endif %}>Enabled</option><option value="false" {% if settings.get('auto_claim_rewards')=='false' %}selected{% endif %}>Disabled</option></select></div>
+          <div class="form-group"><label>Theme</label><select id="theme"><option value="dark" selected>Dark</option><option value="light">Light</option></select></div>
+          <button class="btn" onclick="saveSettings()">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add Account Modal -->
+  <div class="modal-overlay" id="add-account-modal"><div class="modal">
+    <h3>Add Account</h3>
+    <input type="text" id="new-acc-name" placeholder="Account Name">
+    <input type="email" id="new-acc-email" placeholder="Email">
+    <input type="text" id="new-acc-device" placeholder="Device ID (optional)">
+    <div class="modal-actions"><button class="btn" onclick="addAccount()">Add</button><button class="btn btn-sm" onclick="hideModal('add-account-modal')">Cancel</button></div>
+  </div></div>
+
+  <!-- Queue Task Modal -->
+  <div class="modal-overlay" id="queue-task-modal"><div class="modal">
+    <h3>Queue New Task</h3>
+    <select id="task-account-select">
+    {% for a in accounts %}<option value="{{ a.id }}">{{ a.account_name }}</option>{% endfor %}
+    </select>
+    <select id="task-game-select"><option>Big Farm Homestead</option><option>Disney Solitaire</option><option>Dice Dreams</option><option>Sicodice Faucet</option></select>
+    <input type="text" id="task-offer-title" placeholder="Offer Title">
+    <input type="number" id="task-target" placeholder="Target Level" value="50">
+    <input type="number" id="task-reward" placeholder="Reward ($)" step="0.01" value="96.37">
+    <div class="modal-actions"><button class="btn" onclick="queueTask()">Queue</button><button class="btn btn-sm" onclick="hideModal('queue-task-modal')">Cancel</button></div>
+  </div></div>
+
+  <!-- Add Transaction Modal -->
+  <div class="modal-overlay" id="add-txn-modal"><div class="modal">
+    <h3>Add Transaction</h3>
+    <select id="txn-account-select">
+    {% for a in accounts %}<option value="{{ a.id }}">{{ a.account_name }}</option>{% endfor %}
+    </select>
+    <select id="txn-type-select"><option value="reward">Reward</option><option value="in-app-purchase">In-App Purchase</option><option value="withdrawal">Withdrawal</option></select>
+    <input type="number" id="txn-amount" placeholder="Amount" step="0.01">
+    <input type="text" id="txn-desc" placeholder="Description">
+    <div class="modal-actions"><button class="btn" onclick="addTxn()">Add</button><button class="btn btn-sm" onclick="hideModal('add-txn-modal')">Cancel</button></div>
+  </div></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

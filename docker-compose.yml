@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: freecash
+      POSTGRES_PASSWORD: freecash
+      POSTGRES_DB: freecash
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freecash -d freecash"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: "5050"
+      DATABASE_URL: postgresql+psycopg://freecash:freecash@db:5432/freecash
+      SESSION_COOKIE_SECURE: "false"
+      ALLOW_OPEN_REGISTRATION: "false"
+      INIT_DB_ON_START: "true"
+    ports:
+      - "5050:5050"
+    volumes:
+      - ./store:/app/store
+      - ./instance:/app/instance
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5050/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      - app
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  pgdata:

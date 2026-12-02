@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — Freecash Control Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b1220;
+    --card: rgba(18, 26, 43, 0.85);
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #e8eef7;
+    --muted: #94a3b8;
+    --accent: #2dd4bf;
+    --accent-2: #38bdf8;
+    --red: #fb7185;
+    --red-bg: rgba(251, 113, 133, 0.12);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: "Sora", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1000px 500px at 15% -10%, rgba(45, 212, 191, 0.16), transparent 55%),
+      radial-gradient(800px 400px at 90% 10%, rgba(56, 189, 248, 0.12), transparent 50%),
+      var(--bg);
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+  }
+  .shell { width: min(420px, 100%); }
+  .brand { text-align: center; margin-bottom: 1.75rem; }
+  .brand-mark {
+    width: 48px; height: 48px; margin: 0 auto 0.85rem;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 12px 30px rgba(45, 212, 191, 0.25);
+  }
+  .brand h1 {
+    font-size: 1.35rem; font-weight: 700; letter-spacing: -0.03em;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .brand p { color: var(--muted); font-size: 0.88rem; margin-top: 0.35rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+  label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.35rem; font-weight: 500; }
+  .field { margin-bottom: 1rem; }
+  input {
+    width: 100%;
+    padding: 0.75rem 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(11, 18, 32, 0.65);
+    color: var(--text);
+    font: 500 0.95rem "Sora", sans-serif;
+    outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18);
+  }
+  .btn {
+    width: 100%;
+    margin-top: 0.35rem;
+    padding: 0.8rem 1rem;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #042f2e;
+    font: 600 0.95rem "Sora", sans-serif;
+    cursor: pointer;
+    transition: transform 160ms ease, filter 160ms ease;
+  }
+  .btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+  .error {
+    display: none;
+    margin-bottom: 0.85rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 10px;
+    background: var(--red-bg);
+    color: var(--red);
+    font-size: 0.82rem;
+  }
+  .error.show { display: block; }
+  .hint { margin-top: 1rem; text-align: center; color: var(--muted); font-size: 0.78rem; line-height: 1.5; }
+  .footer { margin-top: 1.25rem; text-align: center; color: var(--muted); font-size: 0.72rem; }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"></div>
+      <h1>Freecash Control Center</h1>
+      <p>Enterprise operations console</p>
+    </div>
+    <div class="card">
+      <div id="error" class="error" role="alert"></div>
+      <form id="login-form" autocomplete="on">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn" type="submit" id="submit-btn">Sign in</button>
+      </form>
+      <p class="hint">Accounts are provisioned by an administrator. Open registration is disabled by default.</p>
+    </div>
+    <p class="footer">Secured session · CSRF protected · Role-based access</p>
+  </div>
+<script>
+(async function () {
+  // Warm CSRF cookie/session
+  try {
+    const r = await fetch('/api/csrf');
+    const j = await r.json();
+    window.__CSRF_TOKEN = j.csrf_token;
+  } catch (e) {}
+
+  const form = document.getElementById('login-form');
+  const err = document.getElementById('error');
+  const btn = document.getElementById('submit-btn');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.classList.remove('show');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': window.__CSRF_TOKEN || '',
+        },
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.csrf_token) window.__CSRF_TOKEN = data.csrf_token;
+      if (!res.ok) {
+        err.textContent = data.message || 'Sign in failed';
+        err.classList.add('show');
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+        return;
+      }
+      window.location.href = '/';
+    } catch (ex) {
+      err.textContent = 'Network error. Try again.';
+      err.classList.add('show');
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+    }
+  });
+})();
+</script>
+</body>
+</html>

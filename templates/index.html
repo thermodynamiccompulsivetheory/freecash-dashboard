@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Freecash Family Dashboard</title>
+<link rel="stylesheet" href="/static/css/dashboard-v2.css">
+<link rel="stylesheet" href="/static/css/design-system.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+<body>
+
+<div id="offline-banner" class="offline-banner" role="alert" aria-live="assertive">
+  <span class="offline-banner-icon" aria-hidden="true">⚠</span>
+  <span id="offline-banner-msg">Server unreachable. Start the backend to load live data.</span>
+  <button type="button" class="btn btn-sm offline-retry" onclick="retryConnection()">Retry</button>
+</div>
+
+<!-- ═══════════ HEADER ═══════════ -->
+<header class="header">
+  <div class="header-left">
+    <h1 class="logo"><span class="logo-mark" aria-hidden="true"></span> <span>Control Center</span></h1>
+    <span class="badge pulse-green" id="connection-dot" title="Connection status">● live</span>
+  </div>
+  <div class="header-stats">
+    <span class="stat-pill" id="sys-devices" title="ADB devices">📱 --</span>
+    <span class="stat-pill" id="sys-processes" title="Running processes">⚙ --</span>
+    <div class="stat-pill highlight" title="Session net change">
+      <span class="pill-label">Session Δ</span>
+      <span class="pill-value" id="stat-session">€0</span>
+    </div>
+    <div class="stat-pill">
+      <span class="pill-label">Earned</span>
+      <span class="pill-value earn" id="stat-earned">€0</span>
+    </div>
+    <div class="stat-pill">
+      <span class="pill-label">Pending</span>
+      <span class="pill-value pending" id="stat-pending-hdr">€0</span>
+    </div>
+    <div class="stat-pill">
+      <span class="pill-label">Crypto</span>
+      <span class="pill-value" id="stat-crypto-hdr">0 LTC</span>
+    </div>
+    <div class="stat-pill">
+      <span class="pill-label">Agents</span>
+      <span class="pill-value" id="stat-agents">0/0</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-sm" onclick="resetSession()" title="Reset session counters">↺</button>
+    <div class="user-menu" id="user-menu">
+      <button class="user-menu-btn" id="user-menu-btn" onclick="toggleUserMenu()">
+        <span id="user-pill-text">👤 --</span>
+        <span class="user-arrow">▾</span>
+      </button>
+      <div class="user-dropdown" id="user-dropdown">
+        <div class="user-dropdown-header">
+          <span id="dd-username">--</span>
+          <span class="dd-role" id="dd-role">--</span>
+        </div>
+        <button class="dd-item" onclick="openSettingsModal()">⚙ Settings</button>
+        <button class="dd-item dd-logout" onclick="doLogout()">🚪 Logout</button>
+      </div>
+    </div>
+    <button class="btn btn-sm" onclick="refreshAll()">⟳</button>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+</header>
+
+<!-- ═══════════ MAIN LAYOUT: SIDEBAR + CONTENT ═══════════ -->
+<div class="app-layout">
+  <!-- SIDEBAR NAVIGATION -->
+  <nav class="sidebar" id="sidebar">
+    <button class="nav-tab active" data-tab="overview">
+      <span class="nav-icon">📊</span> Overview
+    </button>
+    <button class="nav-tab" data-tab="agents">
+      <span class="nav-icon">🤖</span> Agents
+      <span class="nav-badge" id="nav-agent-count">0</span>
+    </button>
+    <button class="nav-tab" data-tab="swarm">
+      <span class="nav-icon">⚡</span> Swarm
+      <span class="nav-badge" id="nav-swarm-count">0</span>
+    </button>
+    <button class="nav-tab" data-tab="devices">
+      <span class="nav-icon">📱</span> Devices
+      <span class="nav-badge" id="nav-device-count">0</span>
+    </button>
+    <button class="nav-tab" data-tab="wallet">
+      <span class="nav-icon">💳</span> Wallet
+    </button>
+    <button class="nav-tab" data-tab="analytics">
+      <span class="nav-icon">◈</span> Analytics
+    </button>
+    <button class="nav-tab" data-tab="gateway">
+      <span class="nav-icon">📡</span> Gateway
+    </button>
+    <button class="nav-tab" data-tab="bus-craze">
+      <span class="nav-icon">🚌</span> Bus Craze
+    </button>
+    <button class="nav-tab" data-tab="settings">
+      <span class="nav-icon">⚙</span> Settings
+    </button>
+  </nav>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="content-area" id="content-area">
+
+    <!-- ═══ TAB: Overview ═══ -->
+    <section class="tab-panel active" id="tab-overview">
+      <!-- Summary Cards -->
+      <div class="stats-grid" id="overview-stats">
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="ov-balance">€0</span><span class="stat-label">Current Balance</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value earn" id="ov-earned">€0</span><span class="stat-label">Total Earned</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="ov-agents">0</span><span class="stat-label">Active Agents</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="ov-devices">0</span><span class="stat-label">Devices Online</span></div></div>
+      </div>
+      <!-- System Status Indicators -->
+      <div class="card monitor-status-card">
+        <div class="card-header">
+          <h3>🛰 System Status</h3>
+          <button class="btn btn-sm" type="button" onclick="loadMonitoring()">⟳ Refresh</button>
+        </div>
+        <div class="status-bar" id="system-status-bar">
+          <div class="status-indicator loading"><span class="status-dot"></span><span class="status-label">Loading…</span></div>
+        </div>
+        <div class="status-meta" id="system-status-meta"></div>
+      </div>
+      <!-- Automation + Task Monitoring -->
+      <div class="tab-grid-2col monitor-grid">
+        <div class="card">
+          <div class="card-header"><h3>🤖 Automation Monitor</h3></div>
+          <div id="automation-monitor" class="monitor-panel">
+            <div class="panel-loading"><div class="spinner"></div><p>Loading automation status…</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>📅 Task Monitor</h3></div>
+          <div id="task-monitor" class="monitor-panel">
+            <div class="panel-loading"><div class="spinner"></div><p>Loading scheduled tasks…</p></div>
+          </div>
+        </div>
+      </div>
+      <!-- VM Monitoring -->
+      <div class="card">
+        <div class="card-header">
+          <h3>☁ VM Monitor</h3>
+          <button class="btn btn-sm" type="button" onclick="switchTab('devices')">Manage VMs</button>
+        </div>
+        <div id="vm-monitor" class="monitor-panel">
+          <div class="panel-loading"><div class="spinner"></div><p>Loading VMOS status…</p></div>
+        </div>
+      </div>
+      <!-- Accounts + Recent Activity -->
+      <div class="tab-grid-2col">
+        <div class="card">
+          <div class="card-header"><h3>👤 Accounts</h3>
+            <button class="btn btn-sm" type="button" onclick="openAddAccountModal()">+ Add</button>
+          </div>
+          <div class="account-list" id="account-list" style="max-height:300px;overflow-y:auto;"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>📋 Recent Activity</h3></div>
+          <div class="activity-feed" id="activity-feed" style="max-height:300px;overflow-y:auto;font-size:0.72rem;">
+            <div class="feed-item"><span class="feed-time">--</span> Loading...</div>
+          </div>
+        </div>
+      </div>
+      <!-- Skill Tree + Offers -->
+      <div class="tab-grid-2col">
+        <div class="card">
+          <div class="card-header"><h3>🌳 Skill Family Tree</h3></div>
+          <div class="skill-tree" id="skill-tree">
+            <div id="skill-tree-svg-container"></div>
+            <div id="skill-tree-legend" class="tree-legend"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>📋 Active Offers</h3>
+            <button class="btn btn-sm" onclick="openOffersModal()">View All</button>
+          </div>
+          <div id="overview-offers">
+            <div class="panel-loading"><div class="spinner"></div><p>Loading offers…</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ TAB: Agents ═══ -->
+    <section class="tab-panel" id="tab-agents">
+      <div class="panel-toolbar">
+        <h2 class="panel-title">🤖 Subagent Progress</h2>
+        <div class="toolbar-actions">
+          <button class="btn btn-sm btn-green" onclick="openTxModal()">➕ Record Tx</button>
+          <button class="btn btn-sm" onclick="openTimetableModal()">📅 Timetable</button>
+          <div class="filter-tabs" id="agent-filter">
+            <button class="tab active" data-filter="all">All</button>
+            <button class="tab" data-filter="in_progress">▶ Running</button>
+            <button class="tab" data-filter="completed">✅ Done</button>
+            <button class="tab" data-filter="paused">⏸ Paused</button>
+            <button class="tab" data-filter="failed">❌ Failed</button>
+          </div>
+        </div>
+      </div>
+      <div class="agent-grid" id="agent-grid"></div>
+    </section>
+
+    <!-- ═══ TAB: Swarm ═══ -->
+    <section class="tab-panel" id="tab-swarm">
+      <div class="panel-toolbar">
+        <h2 class="panel-title">⚡ Swarm — Accounts & Schedules</h2>
+        <div class="toolbar-actions">
+          <button class="btn btn-sm btn-green" onclick="deploySwarm()">🚀 Deploy All</button>
+          <button class="btn btn-sm" onclick="clearSwarmDone()">🧹 Clear Done</button>
+          <button class="btn btn-sm" onclick="loadSwarmSchedules()">⟳ Refresh</button>
+        </div>
+      </div>
+      <div id="swarm-accounts">
+        <div style="padding:1rem;color:var(--text-muted);text-align:center;">Loading accounts & schedules...</div>
+      </div>
+      <!-- Per-device action queue (kept below accounts) -->
+      <h3 style="margin:1rem 0 0.5rem;color:var(--text-muted);font-size:0.8rem;text-transform:uppercase;">Quick Actions</h3>
+      <div class="swarm-columns" id="swarm-columns">
+        <div style="padding:1rem;color:var(--text-muted);text-align:center;grid-column:1/-1;">Loading devices...</div>
+      </div>
+    </section>
+
+    <!-- ═══ TAB: Devices ═══ -->
+    <section class="tab-panel" id="tab-devices">
+      <!-- Sub-tabs for VMOS and Screen -->
+      <div class="device-subtabs">
+        <button class="subtab active" data-subtab="vmos-section">☁ VMOS Cloud</button>
+        <button class="subtab" data-subtab="screen-section">📺 Screen Viewer</button>
+        <button class="subtab" data-subtab="zeta-section">🧠 ZETA Agent</button>
+      </div>
+
+      <!-- VMOS Section -->
+      <div class="device-section active" id="vmos-section">
+        <div class="panel-toolbar">
+          <h2 class="panel-title">☁ VMOS Cloud Devices</h2>
+          <div class="toolbar-actions">
+            <span class="vmos-status-dot" id="vmos-status-dot" title="VMOS API status">⚫</span>
+            <button class="btn btn-sm" onclick="refreshVMOS(true)">⟳ Sync</button>
+            <button class="btn btn-sm" onclick="openVMOSLogin()">🔑 Login</button>
+            <button class="btn btn-sm btn-green" onclick="createVMOSAccount()">➕ New</button>
+            <button class="btn btn-sm btn-gold" onclick="openVMOSPurchase()">🛒 Buy Plans</button>
+            <button class="btn btn-sm" onclick="toggleVMOSSection('accounts')">👤 Accounts</button>
+          </div>
+        </div>
+        <!-- VMOS Accounts sub-panel -->
+        <div class="vmos-accounts-panel" id="vmos-accounts-panel" style="display:none;">
+          <div class="vmos-accounts-grid" id="vmos-accounts-grid"></div>
+        </div>
+        <div class="vmos-device-grid" id="vmos-device-grid">
+          <div style="padding:2rem;color:var(--text-muted);text-align:center;">Loading VMOS devices...</div>
+        </div>
+      </div>
+
+      <!-- Screen Viewer Section -->
+      <div class="device-section" id="screen-section">
+        <div class="panel-toolbar">
+          <h2 class="panel-title">📺 Device Screen Viewer</h2>
+          <div class="toolbar-actions">
+            <select id="screen-device-select" onchange="selectScreenDevice()">
+              <option value="">Select device...</option>
+            </select>
+            <select id="screen-refresh-select" onchange="setScreenRefresh()">
+              <option value="2">2s</option>
+              <option value="3" selected>3s</option>
+              <option value="5">5s</option>
+              <option value="10">10s</option>
+              <option value="0">Paused</option>
+            </select>
+            <button class="btn btn-sm" onclick="refreshScreenNow()">🔄 Now</button>
+          </div>
+        </div>
+        <div class="screen-viewer" id="screen-viewer">
+          <div class="screen-placeholder">Select a device to begin streaming</div>
+        </div>
+        <div class="screen-info" id="screen-info"></div>
+      </div>
+    </section>
+
+    <!-- ZETA Agent Section -->
+    <div class="device-section" id="zeta-section">
+      <div class="panel-toolbar">
+        <h2 class="panel-title">🧠 ZETA Agent — Android Game Automation</h2>
+        <div class="toolbar-actions">
+          <select id="zeta-agent-select" onchange="selectZetaAgent()">
+            <option value="">Select or create agent...</option>
+          </select>
+          <button class="btn btn-sm" onclick="refreshZetaAgents()">⟳ Refresh</button>
+          <button class="btn btn-sm btn-green" onclick="openCreateZetaAgentModal()">➕ New Agent</button>
+          <button class="btn btn-sm" id="zeta-edit-btn" onclick="openEditZetaAgentModal()" style="display:none;">✏️ Edit Settings</button>
+        </div>
+      </div>
+
+      <!-- Agent Status Card -->
+      <div class="card" id="zeta-status-card" style="display:none;">
+        <div class="card-header">
+          <h3 id="zeta-agent-title">ZETA Agent</h3>
+          <span class="badge" id="zeta-status-badge">pending</span>
+        </div>
+        <div class="zeta-status-grid">
+          <div class="zeta-stat">
+            <span class="zeta-stat-label">Task</span>
+            <span class="zeta-stat-value" id="zeta-display-task-name">--</span>
+          </div>
+          <div class="zeta-stat">
+            <span class="zeta-stat-label">Device</span>
+            <span class="zeta-stat-value" id="zeta-display-device">--</span>
+          </div>
+          <div class="zeta-stat">
+            <span class="zeta-stat-label">Game</span>
+            <span class="zeta-stat-value" id="zeta-display-game">--</span>
+          </div>
+          <div class="zeta-stat">
+            <span class="zeta-stat-label">Cadence</span>
+            <span class="zeta-stat-value" id="zeta-display-cadence">--</span>
+          </div>
+          <div class="zeta-stat">
+            <span class="zeta-stat-label">Actions</span>
+            <span class="zeta-stat-value" id="zeta-actions">0/0/0</span>
+          </div>
+          <div class="zeta-stat">
+            <span class="zeta-stat-label">Runtime</span>
+            <span class="zeta-stat-value" id="zeta-runtime">0s</span>
+          </div>
+        </div>
+
+        <!-- Stage Instruction & Memory -->
+        <div class="zeta-memory-panel">
+          <div class="memory-row">
+            <label>🎯 Stage Instruction</label>
+            <div class="memory-content" id="zeta-stage-instruction">Initialize and assess current screen</div>
+          </div>
+          <div class="memory-row">
+            <label>🧠 Task Memory</label>
+            <div class="memory-content" id="zeta-task-memory">(empty)</div>
+          </div>
+          <div class="memory-row">
+            <label>💭 Local Reasoning</label>
+            <div class="memory-content" id="zeta-local-reasoning">(empty)</div>
+          </div>
+        </div>
+
+        <!-- Control Buttons -->
+        <div class="zeta-controls">
+          <button class="btn btn-green" id="zeta-start-btn" onclick="startZetaAgent()">▶ Start</button>
+          <button class="btn btn-warning" id="zeta-pause-btn" onclick="pauseZetaAgent()" style="display:none;">⏸ Pause</button>
+          <button class="btn" id="zeta-resume-btn" onclick="resumeZetaAgent()" style="display:none;">▶ Resume</button>
+          <button class="btn btn-danger" id="zeta-stop-btn" onclick="stopZetaAgent()" style="display:none;">⏹ Stop</button>
+        </div>
+
+        <!-- Autoplay Toggle -->
+        <div class="zeta-autoplay">
+          <label class="toggle-switch">
+            <input type="checkbox" id="zeta-autoplay-toggle" onchange="toggleZetaAutoplay()">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">🔄 Autoplay (auto-continue Policy loop)</span>
+          </label>
+        </div>
+
+        <!-- Prompt Input -->
+        <div class="zeta-prompt-section">
+          <h4>📝 Next Step Prompt</h4>
+          <div class="prompt-input-group">
+            <textarea id="zeta-prompt-input" placeholder="Describe the next action for the Policy (e.g., 'Tap the collect button at bottom right', 'Swipe left to open inventory')"></textarea>
+            <button class="btn btn-accent" onclick="sendZetaPrompt()">📤 Send to Policy</button>
+          </div>
+          <div class="prompt-presets" id="zeta-prompt-presets"></div>
+        </div>
+      </div>
+
+      <!-- Screenshot Viewer -->
+      <div class="card" id="zeta-screenshot-card" style="display:none;">
+        <div class="card-header">
+          <h3>📸 Live Screenshot</h3>
+          <select id="zeta-screenshot-refresh" onchange="setZetaScreenshotRefresh()">
+            <option value="2">2s</option>
+            <option value="3" selected>3s</option>
+            <option value="5">5s</option>
+            <option value="10">10s</option>
+            <option value="0">Paused</option>
+          </select>
+        </div>
+        <div class="zeta-screenshot-viewer">
+          <img id="zeta-screenshot-img" src="" alt="Agent screenshot" style="display:none;max-width:100%;border-radius:8px;border:1px solid var(--border);">
+          <div class="screen-placeholder" id="zeta-screenshot-placeholder">No screenshot available</div>
+        </div>
+        <div class="zeta-screenshot-info" id="zeta-screenshot-info"></div>
+      </div>
+
+      <!-- Action History -->
+      <div class="card" id="zeta-history-card" style="display:none;">
+        <div class="card-header"><h3>📜 Action History</h3></div>
+        <div class="zeta-history-list" id="zeta-history-list" style="max-height:300px;overflow-y:auto;font-family:var(--font-mono);font-size:0.65rem;"></div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: Wallet ═══ -->
+    <section class="tab-panel" id="tab-wallet">
+      <!-- Reward Tracking -->
+      <div class="stats-grid reward-grid" id="reward-tracking-grid">
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="rw-net-profit">€0</span><span class="stat-label">Net Profit</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value earn" id="rw-today">€0</span><span class="stat-label">Today Earned</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="rw-pending">€0</span><span class="stat-label">Pending Rewards</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="rw-success">0%</span><span class="stat-label">Success Rate</span></div></div>
+      </div>
+      <div class="tab-grid-2col">
+        <!-- Wallet Summary -->
+        <div class="card">
+          <div class="panel-toolbar">
+            <h2 class="panel-title">💳 Wallet</h2>
+            <select id="wallet-account-select" class="select-sm" onchange="renderWallet()"></select>
+          </div>
+          <div class="wallet-summary" id="wallet-summary"></div>
+          <div class="wallet-chart-container" id="wallet-chart-container">
+            <canvas id="wallet-chart" width="280" height="120"></canvas>
+          </div>
+          <div class="wallet-timeline-section">
+            <div class="wallet-timeline-header">
+              <span class="wallet-timeline-title">📈 Revenue (14 days)</span>
+            </div>
+            <div class="spark-bars wallet-spark-bars" id="wallet-timeline-chart" role="img" aria-label="Daily earned chart"></div>
+          </div>
+        </div>
+        <!-- Crypto -->
+        <div class="card">
+          <div class="crypto-section" id="crypto-section">
+            <div class="crypto-header">
+              <span class="crypto-title">₿ Crypto Wallet</span>
+              <span class="crypto-rate" id="crypto-rate">LTC --</span>
+            </div>
+            <div class="electrum-status" id="electrum-status">🔌 Electrum --</div>
+            <div id="pending-txs-section"></div>
+            <div id="mnemonic-section" style="margin:0.4rem 0;"></div>
+            <!-- Receive LTC -->
+            <div style="border-top:1px solid var(--border);padding-top:0.4rem;margin-bottom:0.4rem;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.3rem;">
+                <span style="font-size:0.65rem;font-weight:600;">📥 Receive LTC</span>
+                <button class="btn btn-sm" onclick="showQRModal()" style="font-size:0.6rem;">📷 QR</button>
+              </div>
+              <code id="receive-addr" style="font-size:0.55rem;word-break:break-all;color:var(--text-muted);display:block;margin-bottom:0.2rem;">ltc1q...</code>
+              <button class="btn btn-sm" onclick="copyAddress()" style="font-size:0.6rem;">📋 Copy</button>
+            </div>
+            <!-- Send LTC -->
+            <div style="border-top:1px solid var(--border);padding-top:0.4rem;margin-bottom:0.4rem;">
+              <div style="font-size:0.65rem;font-weight:600;margin-bottom:0.3rem;">📤 Send LTC</div>
+              <input type="text" id="send-address" placeholder="Destination LTC address" style="width:100%;padding:0.3rem;margin-bottom:0.2rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:3px;font-size:0.6rem;">
+              <div style="display:flex;gap:0.3rem;">
+                <input type="number" id="send-amount" placeholder="Amount LTC" step="0.00000001" style="flex:1;padding:0.3rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:3px;font-size:0.6rem;">
+                <button class="btn btn-sm btn-green" onclick="sendLTC()" style="font-size:0.6rem;">Send</button>
+              </div>
+              <div id="send-status" style="font-size:0.55rem;margin-top:0.2rem;"></div>
+            </div>
+            <div class="crypto-wallets" id="crypto-wallets"></div>
+            <button class="btn btn-sm" onclick="openCryptoAdd()" style="width:100%;margin-top:0.3rem;">➕ Track Address</button>
+            <div class="crypto-total" id="crypto-total"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Mining Pool Dashboards -->
+      <div class="tab-grid-2col mining-pools-grid">
+        <div class="card">
+          <div class="card-header">
+            <span>⛏ MaxPool Dashboard</span>
+            <button class="btn btn-sm" type="button" onclick="renderMiningPools(true)">⟳</button>
+          </div>
+          <div id="maxpool-panel" class="mining-panel">
+            <div class="panel-loading"><div class="spinner"></div><p>Loading MaxPool…</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span>🪙 Abel Nakamoto Dashboard</span>
+            <button class="btn btn-sm" type="button" onclick="renderMiningPools(true)">⟳</button>
+          </div>
+          <div id="abel-panel" class="mining-panel">
+            <div class="panel-loading"><div class="spinner"></div><p>Loading Abel Nakamoto…</p></div>
+          </div>
+        </div>
+      </div>
+      <!-- VMOS Wallet -->
+      <div class="card">
+        <div class="card-header">
+          <span>☁ VMOS Cloud Wallet</span>
+          <button class="btn btn-sm" onclick="openVMOSRecharge()">💰 Recharge</button>
+        </div>
+        <div id="vmos-wallet-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+            <span style="font-size:0.65rem;">Account Balance</span>
+            <span id="vmos-balance" style="font-size:1.1rem;font-weight:700;color:var(--accent);">US$ --</span>
+          </div>
+          <div style="display:flex;gap:0.4rem;margin-bottom:0.4rem;">
+            <button class="btn btn-sm" onclick="openVMOSRecharge()" style="flex:1;">💵 Add Funds</button>
+            <button class="btn btn-sm btn-green" onclick="switchTab('devices'); setTimeout(()=>document.querySelector('[data-subtab=vmos-section]')?.click(),200);" style="flex:1;">📱 Buy Device</button>
+          </div>
+          <div style="font-size:0.55rem;color:var(--text-muted);">
+            <span id="vmos-pending-count">0 pending</span> recharges
+          </div>
+        </div>
+      </div>
+      <!-- Transactions -->
+      <div class="card">
+        <div class="card-header">
+          <span>📋 Transactions</span>
+          <button class="btn btn-sm" onclick="openTxModal()">➕</button>
+        </div>
+        <div class="tx-list" id="tx-list" style="max-height:300px;overflow-y:auto;"></div>
+      </div>
+    </section>
+
+    <!-- ═══ VMOS Recharge Modal ═══ -->
+    <div class="modal-overlay" id="vmos-recharge-modal" onclick="closeVMOSRecharge(event)">
+      <div class="modal-content" style="max-width:500px;" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3>☁ VMOS Wallet Recharge</h3>
+          <button class="modal-close" onclick="closeVMOSRecharge()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Amount (US$)</label>
+            <input type="number" id="vmos-recharge-amount" value="5" min="1" step="0.01" style="width:100%;padding:0.5rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;font-size:0.9rem;">
+          </div>
+          <div style="margin:0.8rem 0;">
+            <span style="font-size:0.65rem;color:var(--text-muted);">Payment: LTC from Electrum wallet</span><br>
+            <span id="vmos-recharge-ltc-estimate" style="font-size:0.7rem;color:var(--accent);">≈ -- LTC</span>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;">
+              <input type="checkbox" id="vmos-recharge-agree" checked>
+              <span style="font-size:0.65rem;">I understand funds go to VMOS Cloud wallet</span>
+            </label>
+          </div>
+          <button class="btn btn-green" onclick="submitVMOSRecharge()" style="width:100%;padding:0.6rem;font-size:0.85rem;">
+            💳 Pay with LTC Wallet
+          </button>
+          <div id="vmos-recharge-status" style="margin-top:0.5rem;font-size:0.7rem;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TAB: Gateway ═══ -->
+    <section class="tab-panel" id="tab-gateway">
+      <div class="panel-toolbar">
+        <h2 class="panel-title">📡 Hermes Gateway</h2>
+        <div class="toolbar-actions">
+          <span class="badge" id="gateway-badge">Checking...</span>
+          <button class="btn btn-sm btn-green" onclick="gatewayAction('start')">▶ Start</button>
+          <button class="btn btn-sm" onclick="gatewayAction('stop')">⏹ Stop</button>
+          <button class="btn btn-sm" onclick="gatewayAction('restart')">⟳ Restart</button>
+          <button class="btn btn-sm" onclick="refreshGatewayAll()">⟳ Refresh</button>
+        </div>
+      </div>
+      <div class="gateway-grid">
+        <div class="gateway-status-card">
+          <h4>🖥 Gateway Status</h4>
+          <div class="gw-stat" id="gw-service">Service: --</div>
+          <div class="gw-stat" id="gw-pids">Processes: --</div>
+          <div class="gw-stat" id="gw-memory">Memory: --</div>
+        </div>
+        <div class="gateway-platforms-card">
+          <h4>🔗 Platform Connections</h4>
+          <div id="gw-platforms-list" class="gw-platforms">Loading...</div>
+        </div>
+        <div class="gateway-notify-card">
+          <h4>📨 Send Notification</h4>
+          <textarea id="gw-notify-msg" placeholder="Test notification message..." rows="2" style="width:100%;margin-bottom:0.3rem;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:0.3rem;resize:vertical;"></textarea>
+          <button class="btn btn-sm btn-accent" onclick="sendGatewayNotification()">📤 Send via Gateway</button>
+          <div id="gw-notify-status" style="margin-top:0.3rem;font-size:0.7rem;color:var(--text-muted);"></div>
+        </div>
+        <div class="gateway-queue-card">
+          <h4>📋 Command Queue</h4>
+          <div id="gw-queue-stats">Loading...</div>
+        </div>
+      </div>
+      <div class="gateway-messages" id="gateway-messages" style="margin-top:0.5rem;">
+        <h4>💬 Recent Messages</h4>
+        <div id="gw-messages-list" style="max-height:250px;overflow-y:auto;font-size:0.68rem;">Loading...</div>
+      </div>
+    </section>
+
+    <!-- ═══ TAB: Bus Craze ═══ -->
+    <section class="tab-panel" id="tab-bus-craze">
+      <div class="section-header">
+        <h2>🚌 Bus Craze — Traffic Puzzle</h2>
+        <button class="btn btn-sm" onclick="bcRefresh()">🔄 Refresh</button>
+      </div>
+      <div class="stats-grid" id="bc-stats" style="grid-template-columns:repeat(4,1fr);">
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-level">23</span><span class="stat-label">Current Level</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-coins">4,322</span><span class="stat-label">Coins</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-target">125</span><span class="stat-label">Target Level</span></div></div>
+        <div class="stat-card"><div class="stat-info"><span class="stat-value" id="bc-time">--</span><span class="stat-label">Est. Time Remaining</span></div></div>
+      </div>
+      <div class="progress-bar-wrap" style="margin:16px 0;">
+        <div class="progress-bar" style="height:10px;background:var(--bg);border-radius:5px;">
+          <div id="bc-progress-bar" style="height:100%;width:18%;background:var(--accent);border-radius:5px;transition:width 0.5s;"></div>
+        </div>
+        <div class="progress-text" style="text-align:center;font-size:0.8rem;color:var(--text-muted);margin-top:4px;">Level 23 / 125 (18%)</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><strong>🗺️ Level History</strong></div>
+        <table class="styled-table">
+          <thead><tr><th>#</th><th>Links</th><th>Time</th><th>Coins</th><th>Difficulty</th><th>Notes</th></tr></thead>
+          <tbody id="bc-history-body">
+            <tr style="cursor:pointer"><td>22</td><td>200</td><td>~15 min</td><td>+30</td><td><span class="reward">Hard</span></td><td>Chain: Blue→Red→Yellow→Pink. 5 mystery. Sort 1x.</td></tr>
+            <tr style="cursor:pointer"><td>21</td><td>160</td><td>--</td><td>--</td><td><span class="reward">Medium</span></td><td>--</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-header"><strong>🗺️ Level Layout</strong></div>
+        <pre id="bc-layout" style="padding:16px;background:var(--bg);border-radius:6px;font-size:0.72rem;color:var(--text-muted);line-height:1.5;white-space:pre-wrap;">Click a level above to view its grid layout...</pre>
+      </div>
+      <div class="card">
+        <div class="card-header"><strong>📱 Device: VMOS (localhost:9326)</strong></div>
+        <div style="padding:12px;font-size:0.8rem;color:var(--text-muted);">
+          Resolution: 720×1280 | Package: net.happywit.bus.craze | Coins: <span id="bc-device-coins">4,322</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ TAB: Analytics ═══ -->
+    <section class="tab-panel" id="tab-analytics">
+      <div class="panel-toolbar">
+        <h2 class="panel-title">◈ Statistics &amp; Analytics</h2>
+        <button class="btn btn-sm" type="button" onclick="loadAnalytics()">⟳ Refresh</button>
+      </div>
+      <div id="analytics-root">
+        <div class="panel-loading"><div class="spinner"></div><p>Loading analytics…</p></div>
+      </div>
+    </section>
+
+    <!-- ═══ TAB: Settings ═══ -->
+    <section class="tab-panel" id="tab-settings">
+      <div class="settings-tabs" id="settings-tabs">
+        <button class="reg-tab active" data-stab="profile" onclick="switchSettingsTab('profile')">👤 Profile</button>
+        <button class="reg-tab" data-stab="apikeys" onclick="switchSettingsTab('apikeys')">🔑 API Keys</button>
+        <button class="reg-tab" data-stab="notifications" onclick="switchSettingsTab('notifications')">🔔 Notifications</button>
+      </div>
+      <!-- Profile -->
+      <div class="settings-section" id="stab-profile">
+        <form id="settings-password-form" onsubmit="submitChangePassword(event)">
+          <div class="form-row"><label>Current Password</label><input type="password" id="set-current-pw" required></div>
+          <div class="form-row"><label>New Password</label><input type="password" id="set-new-pw" required minlength="4"></div>
+          <div class="form-row"><label>Confirm New Password</label><input type="password" id="set-confirm-pw" required></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">🔒 Change Password</button>
+        </form>
+        <div class="set-status" id="set-pw-status"></div>
+      </div>
+      <!-- API Keys -->
+            <div class="settings-section" id="stab-apikeys" style="display:none;">
+              <form id="settings-apikeys-form" onsubmit="submitSaveAPIKeys(event)">
+                <div class="form-row"><label>2Captcha API Key</label>
+                  <input type="text" id="set-2captcha-key" placeholder="2Captcha API key">
+                </div>
+                <div class="form-row"><label>OpenRouter API Key</label>
+                  <input type="text" id="set-openrouter-key" placeholder="«redacted:sk-…»">
+                  <span style="font-size:0.6rem;color:var(--text-muted);">For ZETA Agent Policy/Brain via OpenRouter</span>
+                </div>
+                <div class="form-row"><label>OpenRouter Policy Model</label>
+                  <select id="set-openrouter-policy-model">
+                    <option value="">-- Select from config --</option>
+                  </select>
+                </div>
+                <div class="form-row"><label>OpenRouter Brain Model</label>
+                  <select id="set-openrouter-brain-model">
+                    <option value="">-- Select from config --</option>
+                  </select>
+                </div>
+                <div class="form-row"><label>OpenRouter Policy API URL</label>
+                  <input type="text" id="set-openrouter-policy-url" placeholder="https://openrouter.ai/api/v1">
+                </div>
+                <div class="form-row"><label>OpenRouter Brain API URL</label>
+                  <input type="text" id="set-openrouter-brain-url" placeholder="https://openrouter.ai/api/v1">
+                </div>
+                <div class="form-row"><label>VMOS Cloud API Key</label>
+                  <input type="text" id="set-vmos-apikey" placeholder="ccBF9IQh...">
+                </div>
+                <div class="form-row"><label>VMOS Session Token</label>
+                  <input type="text" id="set-vmos-session" placeholder="SESSION cookie value">
+                </div>
+                <div class="form-row"><label>VMOS LTC Payment Address</label>
+                  <input type="text" id="set-vmos-payaddr" placeholder="LTC address">
+                </div>
+                <div class="form-row"><label>Freecash Session Cookies (JSON)</label>
+                  <textarea id="set-freecash-cookies" rows="2" placeholder='{"token":"abc"}'></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">💾 Save API Keys</button>
+              </form>
+              <div class="set-status" id="set-apikeys-status"></div>
+            </div>
+      <!-- Notifications -->
+      <div class="settings-section" id="stab-notifications" style="display:none;">
+        <form id="settings-notif-form" onsubmit="submitSaveNotifications(event)">
+          <div class="form-row"><label><input type="checkbox" id="set-notif-enabled" checked> Enable notifications</label></div>
+          <div class="form-row"><label><input type="checkbox" id="set-notif-complete" checked> On agent completion</label></div>
+          <div class="form-row"><label><input type="checkbox" id="set-notif-error" checked> On agent error</label></div>
+          <div class="form-row"><label><input type="checkbox" id="set-notif-reward" checked> On reward claimed</label></div>
+          <div class="form-row"><label><input type="checkbox" id="set-notif-balance"> Balance threshold</label></div>
+          <div class="form-row"><label>Balance threshold (EUR)</label>
+            <input type="number" id="set-balance-threshold" value="100" step="1">
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">💾 Save Notifications</button>
+        </form>
+        <div class="set-status" id="set-notif-status"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════ MODALS (unchanged) ═══════════ -->
+<div class="modal-overlay" id="agent-modal" onclick="closeAgentModal(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 id="modal-title">Agent Detail</h3>
+      <button class="btn-close" onclick="closeAgentModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="tx-modal" onclick="closeTxModal(event)">
+  <div class="modal-card small" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>➕ Record Transaction</h3>
+      <button class="btn-close" onclick="closeTxModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="tx-form" onsubmit="submitTransaction(event)">
+        <div class="form-row"><label>Account</label><select id="tx-account" required></select></div>
+        <div class="form-row"><label>Type</label>
+          <select id="tx-type" required>
+            <option value="reward">💰 Reward (income)</option>
+            <option value="purchase">🛒 Purchase (spending)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Amount (EUR)</label><input type="number" id="tx-amount" step="0.01" placeholder="0.00" required></div>
+        <div class="form-row"><label>Description</label><input type="text" id="tx-source" placeholder="e.g. Big Farm Level 3" required></div>
+        <div class="form-row"><label>Linked Skill</label><input type="text" id="tx-skill" placeholder="skill name"></div>
+        <div class="form-row"><label>Linked Agent</label><input type="text" id="tx-agent" placeholder="agent id"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:1rem;">Record</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="timetable-modal" onclick="closeTimetableModal(event)">
+  <div class="modal-card wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📅 Completion Timetable</h3>
+      <button class="btn-close" onclick="closeTimetableModal()">✕</button>
+    </div>
+    <div class="modal-body" id="timetable-body" style="max-height:65vh;overflow-y:auto;font-family:var(--font-mono);font-size:0.72rem;white-space:pre-wrap;line-height:1.5;">
+      Loading timetable...
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="offers-modal" onclick="closeOffersModal(event)">
+  <div class="modal-card wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📋 Freecash Offer Catalog</h3>
+      <button class="btn-close" onclick="closeOffersModal()">✕</button>
+    </div>
+    <div class="modal-body" id="offers-body" style="max-height:65vh;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="register-modal" onclick="closeRegisterModal(event)">
+  <div class="modal-card wide" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>📝 Account Registration</h3>
+      <button class="btn-close" onclick="closeRegisterModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="register-tabs">
+        <button class="reg-tab active" data-platform="freecash" onclick="switchRegisterTab('freecash')">💰 Freecash</button>
+        <button class="reg-tab" data-platform="vmos" onclick="switchRegisterTab('vmos')">☁ VMOS Cloud</button>
+      </div>
+      <div class="register-platform" id="reg-freecash">
+        <div class="reg-referral">🔗 Referral: <code>freecash.com/r/SWHM2</code></div>
+        <form onsubmit="submitRegisterFreecash(event)">
+          <div class="form-row"><label>Email Prefix</label><input type="text" id="reg-fc-prefix" placeholder="e.g. myfreecash"></div>
+          <button type="submit" class="btn btn-green" style="width:100%;margin-top:0.75rem;">💰 Create Freecash Account</button>
+        </form>
+        <div class="reg-accounts-list" id="reg-freecash-accounts"></div>
+      </div>
+      <div class="register-platform" id="reg-vmos" style="display:none;">
+        <div class="reg-referral">🔗 Referral: <code>vmoscloud.com/invite/vmosag7o3dvc</code></div>
+        <div class="reg-section">
+          <h4>🔑 Login to Existing</h4>
+          <form onsubmit="submitVMOSLoginForm(event)">
+            <div class="form-row"><label>Username</label><input type="text" id="reg-vmos-user"></div>
+            <div class="form-row"><label>Password</label><input type="password" id="reg-vmos-pass"></div>
+            <div class="form-row"><label>Session Token</label><input type="text" id="reg-vmos-token" placeholder="SESSION cookie"></div>
+            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.5rem;">🔑 Login</button>
+          </form>
+        </div>
+        <hr class="reg-divider">
+        <div class="reg-section">
+          <h4>➕ Create New</h4>
+          <form onsubmit="submitRegisterVMOS(event)">
+            <div class="form-row"><label>Email Prefix</label><input type="text" id="reg-vmos-prefix"></div>
+            <button type="submit" class="btn btn-green" style="width:100%;margin-top:0.5rem;">☁ Create VMOS Account</button>
+          </form>
+        </div>
+        <div class="reg-accounts-list" id="reg-vmos-accounts"></div>
+      </div>
+      <div class="reg-status" id="reg-status" style="display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="vmos-login-modal" onclick="closeVMOSLogin(event)">
+  <div class="modal-card small" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>☁ VMOS Cloud Login</h3><button class="btn-close" onclick="closeVMOSLogin()">✕</button></div>
+    <div class="modal-body">
+      <form onsubmit="submitVMOSLoginForm(event)">
+        <div class="form-row"><label>VMOS Username</label><input type="text" id="vmos-username"></div>
+        <div class="form-row"><label>VMOS Password</label><input type="password" id="vmos-password"></div>
+        <div class="form-row"><label>Session Token</label><input type="text" id="vmos-session-token" placeholder="SESSION cookie"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:1rem;">🔑 Login</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="vmos-summon-modal" onclick="closeVMOSSummon(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>⚡ Summon Agent on <span id="vmos-summon-device"></span></h3><button class="btn-close" onclick="closeVMOSSummon()">✕</button></div>
+    <div class="modal-body">
+      <form onsubmit="submitVMOSSummon(event)">
+        <div class="form-row"><label>Skill</label>
+          <select id="vmos-summon-skill" required>
+            <option value="">-- Select --</option>
+            <option value="disney-solitaire-vision-automation">🃏 Disney Solitaire</option>
+            <option value="big-farm-homestead-automation">🌾 Big Farm</option>
+            <option value="dice-dreams-continuous">🎲 Dice Dreams</option>
+            <option value="sicodice-faucet-claim-workflow">🎰 Sicodice</option>
+            <option value="bitvest-dice">💎 Bitvest</option>
+            <option value="mobile-collection-gaming">🎩 Monopoly Go</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Offer Name</label><input type="text" id="vmos-summon-offer"></div>
+        <div class="form-row"><label>Task</label><input type="text" id="vmos-summon-desc"></div>
+        <div class="form-row"><label>Reward (EUR)</label><input type="number" id="vmos-summon-reward" step="0.01" placeholder="0.00"></div>
+        <div class="form-row"><label>Account</label><select id="vmos-summon-account"></select></div>
+        <button type="submit" class="btn btn-green" style="width:100%;margin-top:1rem;">⚡ Summon Agent</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="vmos-purchase-modal" onclick="closeVMOSPurchase(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>🛒 Purchase VMOS Device Time</h3><button class="btn-close" onclick="closeVMOSPurchase()">✕</button></div>
+    <div class="modal-body">
+      <div id="vmos-purchase-wallet" class="purchase-wallet-info"></div>
+      <div id="vmos-purchase-plans" class="purchase-plans-grid">Loading plans...</div>
+      <div id="vmos-purchase-confirm" style="display:none;">
+        <div class="purchase-summary" id="vmos-purchase-summary"></div>
+        <div style="display:flex;gap:0.75rem;margin-top:1rem;">
+          <button class="btn btn-outline" style="flex:1;" onclick="closeVMOSPurchase()">Cancel</button>
+          <button class="btn btn-green" style="flex:2;" onclick="confirmVMOSPurchase()">💳 Buy with LTC</button>
+        </div>
+      </div>
+      <div id="vmos-purchase-result" style="display:none;margin-top:1rem;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="add-account-modal" onclick="hideModal('add-account-modal', event)">
+  <div class="modal-card small" onclick="event.stopPropagation()">
+    <div class="modal-header"><h3>Add Account</h3><button type="button" class="btn-close" onclick="hideModal('add-account-modal')">✕</button></div>
+    <div class="modal-body">
+      <input type="text" id="new-acc-name" placeholder="Account Name" style="display:block;width:100%;margin-bottom:0.5rem;padding:0.4rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;">
+      <input type="email" id="new-acc-email" placeholder="Email" style="display:block;width:100%;margin-bottom:0.5rem;padding:0.4rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;">
+      <input type="text" id="new-acc-device" placeholder="Device ID" style="display:block;width:100%;margin-bottom:0.5rem;padding:0.4rem;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:4px;">
+      <div class="modal-actions"><button type="button" class="btn" onclick="addAccount()">Add</button><button type="button" class="btn btn-sm" onclick="hideModal('add-account-modal')">Cancel</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ Create ZETA Agent Modal ═══════════ -->
+<div class="modal-overlay" id="create-zeta-agent-modal" onclick="closeCreateZetaAgentModal(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>🧠 Create ZETA Agent</h3>
+      <button class="btn btn-sm btn-outline" onclick="showZetaHelpModal()" style="margin-right:0.5rem;" title="Where to find these values">❓ Help</button>
+      <button class="btn-close" onclick="closeCreateZetaAgentModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="submitCreateZetaAgent(event)" novalidate>
+        <div class="form-row"><label>Task Name</label><input type="text" id="zeta-task-name" placeholder="e.g., Big Farm Grinder" required></div>
+        
+        <div class="form-row">
+          <label>Device Serial <span class="help-inline" onclick="showZetaHelpModal('device')">❓</span></label>
+          <div class="input-with-select">
+            <select id="zeta-device-select" onchange="applyZetaDeviceSelect()">
+              <option value="">-- Select known device --</option>
+            </select>
+            <input type="text" id="zeta-device-serial" placeholder="e.g., d4cecd6f (or type manually)" required>
+          </div>
+        </div>
+        
+        <div class="form-row">
+          <label>Game Package <span class="help-inline" onclick="showZetaHelpModal('package')">❓</span></label>
+          <div class="input-with-select">
+            <select id="zeta-package-select" onchange="applyZetaPackageSelect()">
+              <option value="">-- Select known game --</option>
+            </select>
+            <input type="text" id="zeta-game-package" placeholder="e.g., com.freecash.app (or type manually)" required>
+          </div>
+        </div>
+        
+        <div class="form-row"><label>Objective</label><textarea id="zeta-objective" placeholder="Describe the task objective for the agent..." rows="3" required></textarea></div>
+
+        <div class="form-row">
+          <label>Provider <span class="help-inline" onclick="showZetaHelpModal('provider')">❓</span></label>
+          <select id="zeta-provider" onchange="onZetaProviderChange()">
+            <option value="openrouter">☁ OpenRouter (Cloud API)</option>
+            <option value="local">💻 Local llama.cpp Server</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>Policy API URL</label>
+          <div class="input-with-select">
+            <select id="zeta-policy-url-select" onchange="applyZetaPolicyUrlSelect()">
+              <option value="">-- Auto-fill from provider --</option>
+            </select>
+            <input type="text" id="zeta-policy-url" placeholder="https://openrouter.ai/api/v1" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Policy Model</label>
+          <div class="input-with-select">
+            <select id="zeta-policy-model-select" onchange="applyZetaPolicyModelSelect()">
+              <option value="">-- Select model for provider --</option>
+            </select>
+            <input type="text" id="zeta-policy-model" placeholder="openrouter/qwen-2.5-7b-instruct">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Brain API URL</label>
+          <div class="input-with-select">
+            <select id="zeta-brain-url-select" onchange="applyZetaBrainUrlSelect()">
+              <option value="">-- Auto-fill from provider --</option>
+            </select>
+            <input type="text" id="zeta-brain-url" placeholder="https://openrouter.ai/api/v1" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Brain Model</label>
+          <div class="input-with-select">
+            <select id="zeta-brain-model-select" onchange="applyZetaBrainModelSelect()">
+              <option value="">-- Select model for provider --</option>
+            </select>
+            <input type="text" id="zeta-brain-model" placeholder="openrouter/qwen-2.5-32b-instruct">
+          </div>
+        </div>
+        <div class="form-row"><label>Policy Cadence (ms)</label><input type="number" id="zeta-cadence" value="200" min="50" max="1000"></div>
+        <div class="form-row"><label>Brain Interval (ms)</label><input type="number" id="zeta-brain-interval" value="10000" min="1000" max="60000"></div>
+        <div class="form-row"><label>Max Duration (ms)</label><input type="number" id="zeta-max-duration" value="2400000" min="60000" max="86400000"></div>
+        <button type="submit" class="btn btn-green" style="width:100%;margin-top:0.75rem;">🧠 Create Agent</button>
+      </form>
+      <div id="create-zeta-status" style="margin-top:0.5rem;font-size:0.7rem;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ Edit ZETA Agent Modal ═══════════ -->
+<div class="modal-overlay" id="edit-zeta-agent-modal" onclick="closeEditZetaAgentModal(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3>✏️ Edit ZETA Agent Settings</h3>
+      <button class="btn-close" onclick="closeEditZetaAgentModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form onsubmit="submitEditZetaAgent(event)" novalidate>
+        <input type="hidden" id="edit-zeta-task-id">
+        <div class="form-row"><label>Task Name</label><input type="text" id="edit-zeta-task-name" placeholder="e.g., Big Farm Grinder" required></div>
+
+        <div class="form-row">
+          <label>Device Serial <span class="help-inline" onclick="showZetaHelpModal('device')">❓</span></label>
+          <div class="input-with-select">
+            <select id="edit-zeta-device-select" onchange="applyZetaDeviceSelect('edit')">
+              <option value="">-- Select known device --</option>
+            </select>
+            <input type="text" id="edit-zeta-device-serial" placeholder="e.g., d4cecd6f (or type manually)" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Game Package <span class="help-inline" onclick="showZetaHelpModal('package')">❓</span></label>
+          <div class="input-with-select">
+            <select id="edit-zeta-package-select" onchange="applyZetaPackageSelect('edit')">
+              <option value="">-- Select known game --</option>
+            </select>
+            <input type="text" id="edit-zeta-game-package" placeholder="e.g., com.freecash.app (or type manually)" required>
+          </div>
+        </div>
+
+        <div class="form-row"><label>Objective</label><textarea id="edit-zeta-objective" placeholder="Describe the task objective for the agent..." rows="3" required></textarea></div>
+
+        <div class="form-row">
+          <label>Provider <span class="help-inline" onclick="showZetaHelpModal('provider')">❓</span></label>
+          <select id="edit-zeta-provider" onchange="onZetaProviderChange('edit')">
+            <option value="openrouter">☁ OpenRouter (Cloud API)</option>
+            <option value="local">💻 Local llama.cpp Server</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>Policy API URL</label>
+          <div class="input-with-select">
+            <select id="edit-zeta-policy-url-select" onchange="applyZetaPolicyUrlSelect('edit')">
+              <option value="">-- Auto-fill from provider --</option>
+            </select>
+            <input type="text" id="edit-zeta-policy-url" placeholder="https://openrouter.ai/api/v1" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Policy Model</label>
+          <div class="input-with-select">
+            <select id="edit-zeta-policy-model-select" onchange="applyZetaPolicyModelSelect('edit')">
+              <option value="">-- Select model for provider --</option>
+            </select>
+            <input type="text" id="edit-zeta-policy-model" placeholder="openrouter/qwen-2.5-7b-instruct">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Brain API URL</label>
+          <div class="input-with-select">
+            <select id="edit-zeta-brain-url-select" onchange="applyZetaBrainUrlSelect('edit')">
+              <option value="">-- Auto-fill from provider --</option>
+            </select>
+            <input type="text" id="edit-zeta-brain-url" placeholder="https://openrouter.ai/api/v1" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Brain Model</label>
+          <div class="input-with-select">
+            <select id="edit-zeta-brain-model-select" onchange="applyZetaBrainModelSelect('edit')">
+              <option value="">-- Select model for provider --</option>
+            </select>
+            <input type="text" id="edit-zeta-brain-model" placeholder="openrouter/qwen-2.5-32b-instruct">
+          </div>
+        </div>
+        <div class="form-row"><label>Policy Cadence (ms)</label><input type="number" id="edit-zeta-cadence" value="200" min="50" max="1000"></div>
+        <div class="form-row"><label>Brain Interval (ms)</label><input type="number" id="edit-zeta-brain-interval" value="10000" min="1000" max="60000"></div>
+        <div class="form-row"><label>Max Duration (ms)</label><input type="number" id="edit-zeta-max-duration" value="2400000" min="60000" max="86400000"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:0.75rem;">💾 Save Changes</button>
+      </form>
+      <div id="edit-zeta-status" style="margin-top:0.5rem;font-size:0.7rem;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ ZETA Help Modal ═══════════ -->
+<div class="modal-overlay" id="zeta-help-modal" onclick="hideModal('zeta-help-modal', event)">
+  <div class="modal-card wide" onclick="event.stopPropagation()" style="max-width:700px;">
+    <div class="modal-header">
+      <h3>🧠 ZETA Agent — Where to Get Values</h3>
+      <button class="btn-close" onclick="hideModal('zeta-help-modal')">✕</button>
+    </div>
+    <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
+      
+      <section class="help-section">
+        <h4>📱 Device Serial</h4>
+        <p>Run <code>adb devices</code> in terminal to see connected devices:</p>
+        <pre style="background:var(--bg);padding:0.75rem;border-radius:6px;font-size:0.7rem;overflow-x:auto;">
+$ adb devices
+List of devices attached
+d4cecd6f    device          ← Your device serial
+emulator-5554  device       ← Another device
+        </pre>
+        <ul style="margin-top:0.5rem;font-size:0.75rem;">
+          <li>Format: <code>xxxxxxxx</code> (8-char hex) for physical devices</li>
+          <li>Format: <code>emulator-xxxx</code> for emulators</li>
+          <li>Must show "device" status (not "unauthorized" or "offline")</li>
+          <li>Click "⟳ Refresh" in Devices tab to update the dropdown</li>
+        </ul>
+      </section>
+
+      <section class="help-section">
+        <h4>🔧 Provider Selection</h4>
+                  <p>Choose between cloud API (OpenRouter) or local inference:</p>
+                  <ul style="font-size:0.75rem;margin:0.5rem 0;">
+                    <li><strong>☁ OpenRouter:</strong> Cloud API, no GPU needed, pay-per-token, access to 100+ models</li>
+                    <li><strong>💻 Local llama.cpp:</strong> Runs on your GPU, free after setup, full privacy, offline capable</li>
+                  </ul>
+                  <p style="font-size:0.7rem;color:var(--text-muted);">The create agent form has a Provider dropdown that auto-fills API URLs and model suggestions.</p>
+                </section>
+
+                <section class="help-section">
+                  <h4>🎮 Game Package Name</h4>
+        <p>Find the Android package name of the game/app you want to automate:</p>
+        <ul style="font-size:0.75rem;margin:0.5rem 0;">
+          <li><strong>Common packages:</strong> Pre-filled in dropdown (Freecash, Big Farm, Disney Solitaire, etc.)</li>
+          <li><strong>Custom apps:</strong> Run <code>adb shell pm list packages | grep -i <name></code></li>
+          <li><strong>From Play Store URL:</strong> <code>play.google.com/store/apps/details?id=com.example.game</code> → package is <code>com.example.game</code></li>
+          <li><strong>From running app:</strong> <code>adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp'</code></li>
+        </ul>
+        <pre style="background:var(--bg);padding:0.75rem;border-radius:6px;font-size:0.7rem;overflow-x:auto;">
+# Find package by name
+$ adb shell pm list packages | grep -i freecash
+package:com.freecash.app
+package:com.freecash.app2
+
+# Get foreground app package
+$ adb shell dumpsys window windows | grep mCurrentFocus
+mCurrentFocus=Window{... u0 com.freecash.app/com.freecash.MainActivity}
+        </pre>
+      </section>
+
+      <section class="help-section">
+              <h4>🧠 Policy & Brain API Endpoints</h4>
+              <p>These are <strong>OpenAI-compatible API endpoints</strong> for your LLM models:</p>
+              <ul style="font-size:0.75rem;margin:0.5rem 0;">
+                <li><strong>Policy (fast loop ~200ms):</strong> Handles immediate visual control decisions</li>
+                <li><strong>Brain (slow loop ~10s):</strong> Reviews progress, updates task memory & strategy</li>
+                <li>Must support <code>/v1/chat/completions</code> with streaming</li>
+                <li>Can use: llama.cpp server, vLLM, Ollama, TGI, <strong>OpenRouter</strong>, or any OpenAI-compatible server</li>
+              </ul>
+        
+              <h5 style="margin:0.75rem 0 0.25rem;color:var(--accent);font-size:0.7rem;">Option A: OpenRouter (Cloud API — no local GPU needed)</h5>
+              <ul style="font-size:0.7rem;margin:0.25rem 0 0.5rem 1rem;">
+                <li>Sign up at <a href="https://openrouter.ai" target="_blank">openrouter.ai</a> → get API key</li>
+                <li>Use any model from their catalog (Qwen, Llama, Nemotron, etc.)</li>
+                <li>Pay-per-token, no hardware required</li>
+              </ul>
+              <pre style="background:var(--bg);padding:0.75rem;border-radius:6px;font-size:0.7rem;overflow-x:auto;">
+      # OpenRouter endpoints (same for Policy & Brain, just change model)
+      Policy API URL: https://openrouter.ai/api/v1
+      Policy Model:   openrouter/qwen-2.5-7b-instruct
+      Brain API URL:  https://openrouter.ai/api/v1
+      Brain Model:    openrouter/qwen-2.5-32b-instruct
+
+      # Required header (set in .env or dashboard Settings → API Keys)
+      # OPENROUTER_API_KEY=sk-or-v1-xxxxxxxxxxxx
+      # The dashboard will automatically add Authorization: Bearer <key>
+              </pre>
+        
+              <h5 style="margin:0.75rem 0 0.25rem;color:var(--accent);font-size:0.7rem;">Option B: Local llama.cpp Server (Requires GPU)</h5>
+              <pre style="background:var(--bg);padding:0.75rem;border-radius:6px;font-size:0.7rem;overflow-x:auto;">
+      # llama.cpp server (Policy)
+      $ llama-server -m policy-model.gguf --port 8080 --ctx-size 4096
+
+      # llama.cpp server (Brain) 
+      $ llama-server -m brain-model.gguf --port 8081 --ctx-size 16384
+
+      # Then use:
+      Policy API URL: http://localhost:8080/v1
+      Brain API URL:  http://localhost:8081/v1
+              </pre>
+            </section>
+
+      <section class="help-section">
+        <h4>🎯 Recommended Models</h4>
+        <table style="width:100%;font-size:0.7rem;border-collapse:collapse;margin-top:0.5rem;">
+          <thead><tr style="text-align:left;border-bottom:1px solid var(--border);"><th>Role</th><th>Local (llama.cpp)</th><th>OpenRouter</th><th>Size</th></tr></thead>
+          <tbody>
+            <tr><td>Policy (fast)</td><td>Qwen2.5-7B, Phi-3.5-mini, Gemma-2-2B</td><td>openrouter/qwen-2.5-7b-instruct, openrouter/phi-3.5-mini, openrouter/gemma-2-2b-it</td><td>2-7B</td></tr>
+            <tr><td>Brain (reasoning)</td><td>Qwen2.5-14B/32B, Llama-3.1-8B/70B, Nemotron-3-Ultra</td><td>openrouter/qwen-2.5-32b-instruct, openrouter/llama-3.1-70b-instruct, openrouter/nemotron-3-ultra</td><td>8-70B</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:0.5rem;">Policy needs low latency (smaller model). Brain needs reasoning quality (larger model). OpenRouter model IDs use <code>openrouter/<model-id></code> prefix.</p>
+      </section>
+
+      <section class="help-section">
+        <h4>⚙️ Timing Parameters</h4>
+        <ul style="font-size:0.75rem;margin:0.5rem 0;">
+          <li><strong>Policy Cadence (ms):</strong> How often Policy loop runs (default 200ms). Lower = faster but more API calls.</li>
+          <li><strong>Brain Interval (ms):</strong> How often Brain reviews progress (default 10000ms = 10s).</li>
+          <li><strong>Max Duration (ms):</strong> Auto-stop after this time (default 2400000ms = 40min). Set 0 for unlimited.</li>
+        </ul>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ QR CODE MODAL ═══════════ -->
+<div class="modal-overlay" id="qr-modal" onclick="closeQRModal(event)">
+  <div class="modal-card" onclick="event.stopPropagation()" style="max-width:360px;text-align:center;">
+    <div class="modal-header">
+      <h3>📥 Receive LTC</h3>
+      <button class="btn-close" onclick="closeQRModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="qr-modal-container" style="display:flex;justify-content:center;padding:1rem;background:#fff;border-radius:8px;margin-bottom:0.75rem;">
+        <canvas id="qr-modal-canvas" width="256" height="256"></canvas>
+      </div>
+      <code id="qr-modal-addr" style="font-size:0.68rem;word-break:break-all;color:var(--text-muted);display:block;margin-bottom:0.5rem;">ltc1q...</code>
+      <button class="btn btn-green" onclick="copyAddressFromModal()" style="width:100%;">📋 Copy Address</button>
+      <div id="qr-modal-copied" style="font-size:0.65rem;color:var(--green);margin-top:0.3rem;display:none;">✅ Copied!</div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.__FC_USER = {{ fc_user|safe }};
+window.__SKILL_TREE = {{ skill_tree|safe }};
+window.__CSRF_TOKEN = {{ (csrf_token or '')|tojson }};
+</script>
+<script src="/static/js/dashboard-v2.js"></script>
+<script src="/static/js/enterprise.js"></script>
+</body>
+</html>
